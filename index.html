@@ -1,0 +1,209 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rajur plots: choose your plot</title>
+<meta name="claude:search" content="3D plot picker for a proposed layout at Sr. No. 230, Rajur, Bhokardan, Jalna. Rotate the site, tap plots like seats in a ticket booking app, check areas and send a booking enquiry.">
+<style>
+:root{color-scheme:light;--bg:#eef3ec;--card:#fff;--ink:#17301f;--dim:#5b6d61;--line:#cfdccf;--go:#146c43;--sel:#f2a900}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0f1b14;--card:#182a1f;--ink:#e8f2ea;--dim:#9db3a4;--line:#2d4536;--go:#2f9e68}}
+:root[data-theme=dark]{color-scheme:dark;--bg:#0f1b14;--card:#182a1f;--ink:#e8f2ea;--dim:#9db3a4;--line:#2d4536;--go:#2f9e68}
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 system-ui,sans-serif}
+main{max-width:1100px;margin:auto;padding:16px}h1{margin:0;font-size:1.6rem}p{margin:4px 0;color:var(--dim)}
+button,input{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+button{cursor:pointer}button[aria-pressed=true],.go{background:var(--go);border-color:var(--go);color:#fff}
+.bar{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
+canvas{display:block;width:100%;height:min(62vh,560px);background:var(--card);border-radius:14px;touch-action:none;cursor:grab}
+.plot{cursor:pointer}.plot:hover{filter:brightness(1.1)}text{pointer-events:none;font-weight:600}
+#seats{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}#seats button{padding:10px 0}
+#seats button[aria-pressed=true]{background:var(--sel);border-color:var(--sel);color:#201600}
+#seats button:disabled{opacity:.35;text-decoration:line-through}
+section{background:var(--card);border-radius:14px;padding:14px;margin-top:12px}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:right}td:first-child,th:first-child{text-align:left}
+input{width:100%;margin:4px 0}textarea{width:100%;background:var(--bg);color:var(--ink)}
+.act{padding:8px 16px;border-radius:8px;background:var(--go);color:#fff;text-decoration:none}
+</style></head><body><main>
+<h1>Choose your plot at Rajur</h1>
+<p>Proposed layout, Sr. No. 230, Mauze Rajur, Tq. Bhokardan, Dist. Jalna</p>
+<div class="bar"><button id="v3" aria-pressed="true">3D view</button><button id="v2" aria-pressed="false">Exact plan</button><button id="hs" aria-pressed="true">Model homes</button><button id="l" aria-label="Move view left">◀</button><button id="r" aria-label="Move view right">▶</button><button id="zi" aria-label="Zoom in">＋</button><button id="zo" aria-label="Zoom out">−</button><button id="nt" aria-pressed="false">Night</button><button id="pz" aria-pressed="false">Pause</button><button id="rs">Reset</button></div>
+<canvas id="s" aria-label="Live 3D site with 14 plots; use the plot buttons below to choose"></canvas>
+<p>Drag to rotate, tap a plot to select it. The arrow marks north. Pinch or scroll to zoom. Homes, trees, lamps, people and vehicles are an artist’s impression, not part of the sale.</p>
+<section id="info" hidden aria-live="polite"></section>
+<section><div id="seats"></div></section>
+<section><div id="sum">No plot added yet.</div></section>
+<section><b>Send a booking enquiry</b><input id="nm" placeholder="Your name" autocomplete="name"><input id="ph" placeholder="10-digit mobile number" inputmode="numeric" autocomplete="tel"><button class="go" id="bk">Prepare enquiry</button><div id="out" aria-live="polite"></div></section>
+<section><b>Contact us</b><div id="people"></div></section>
+</main><script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+// OWNER SETTINGS
+// Add a contact as ["Name","10-digit number"]
+const CONTACTS=[["Ganesh Mirkar","9860779974"],["Amol Ingle","9420259416"],["Ganesh Surase","9423245791"]];
+const WHATSAPP="919860779974";      // enquiries go to this number
+const RATE_SQFT=0;      // rupees per sq.ft; 0 shows "Price on request"
+const SOLD=[];          // e.g. [3,7]
+ 
+const P=s=>s.split(" ").map(a=>a.split(",").map(Number));
+const plots=[
+["394.2,568.2 404.6,580.9 335.1,575.9 362.4,609.1 549.3,618.2 551.4,576 417.1,569.4",381.12,2],
+["362.4,609.1 390.3,643.1 443,644.8 490.4,646 541.3,647.1 547.9,647.4 549.3,618.2",256.89,1],
+["592.4,577.9 590.1,625.7 622,627 624.4,579.5",73,3],
+["624.4,579.5 622,627 654,628.2 656.3,581.2",72.44,4],
+["656.3,581.2 654,628.2 686,629.5 688.3,582.7 671.6,581.9",71.94,5],
+["688.3,582.7 686,629.5 718,630.8 720.3,584.3",71.51,6],
+["720.3,584.3 718,630.8 750,632 752.2,585.8",71.08,7],
+["752.2,585.8 750,632 781.9,633.3 784.2,587.3",70.69,8],
+["784.2,587.3 781.9,633.3 813.9,634.6 816.1,588.9 804.2,588.3",70.25,9],
+["816.1,588.9 813.9,634.6 845.9,635.8 848.1,590.6",69.62,10],
+["848.1,590.6 845.9,635.8 877.9,637.1 880.1,592.4",68.92,11],
+["880.1,592.4 877.9,637.1 909.8,638.4 912,594.1",68.21,12],
+["920.6,594.5 912,594.1 909.8,638.4 941.8,639.6 944.1,593.8 938.2,595.8",67.61,13],
+["944.1,593.8 941.8,639.6 982.5,641.2 952.4,590.9",56.79,14]
+].map(([p,a,n])=>({p:P(p),a,n})).sort((a,b)=>a.n-b.n);
+const ft=a=>(a*10.7639).toLocaleString("en-IN",{maximumFractionDigits:1});
+let cur=0;
+// front/rear are the ends of plots 1-2; for 3-14, east/west/north/south sides (metres)
+const DIMS={1:"East side 40.95, west side 34.50, highway end 9.60, inner road end 6.35",2:"East side 15.25 + 3.60 step + 34.45, west side 40.95, highway end 9.40, inner road end 9.25"};
+[[7,7,10.45,10.4],[7,7,10.4,10.3],[7,7,10.3,10.25],[7.05,7,10.25,10.2],[7,7,10.2,10.15],[7,7,10.15,10.05],[7,7,10.05,10],[7,7,10,9.9],[7,7,9.9,9.8],[7,7,9.8,9.7],["5.75 + 1.35",7,9.7,10.05],[1.95,8.9,10.05,12.8]].forEach((d,i)=>DIMS[i+3]=`East ${d[0]}, west ${d[1]}, north ${d[2]}, south ${d[3]}`);
+const sel=new Set,$=id=>document.getElementById(id),s=$("s");
+const price=a=>RATE_SQFT?"₹"+Math.round(a*10.7639*RATE_SQFT).toLocaleString("en-IN"):"On request";
+function toggle(n){cur=cur==n?0:n;update()} // a tap opens or closes that plot's details
+function update(){
+ paint();$("out").textContent="";
+ for(const b of $("seats").children)b.setAttribute("aria-pressed",sel.has(+b.textContent));
+ const o=plots.find(p=>p.n==cur),i=$("info");i.hidden=!o;
+ if(o){i.innerHTML=`<b>Plot ${o.n}</b><p>Area: ${o.a} sq.m (${ft(o.a)} sq.ft)</p><p>Sides in metres: ${DIMS[o.n]}</p><p>Price: ${price(o.a)}</p>`;
+  const b=document.createElement("button");b.className="go";
+  b.textContent=SOLD.includes(o.n)?"Sold":sel.has(o.n)?"Remove from booking":"Add to booking";b.disabled=SOLD.includes(o.n);
+  b.onclick=()=>{sel.has(o.n)?sel.delete(o.n):sel.add(o.n);update()};i.append(b)}
+ $("sum").textContent=sel.size?"Added to booking: plot "+[...sel].sort((a,b)=>a-b).join(", "):"No plot added yet.";
+}
+plots.forEach(o=>{const b=document.createElement("button");b.textContent=o.n;b.onclick=()=>toggle(o.n);$("seats").append(b)});
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z),cv=$("s");
+const R=new T.WebGLRenderer({canvas:cv,antialias:true});R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;
+const S=new T.Scene,C=new T.PerspectiveCamera(38,1,5,5000);
+const hemi=new T.HemisphereLight(0xdfeeff,0x55663f,.75),sun=new T.DirectionalLight(0xfff0d8,.8);
+sun.position.set(300,500,900);sun.target.position.set(600,0,620);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.radius=4;
+Object.assign(sun.shadow.camera,{left:-520,right:520,top:520,bottom:-520,near:50,far:1500});sun.shadow.camera.updateProjectionMatrix();S.add(hemi,sun,sun.target);
+// procedural textures
+function tex(base,dots,rep){const c=document.createElement("canvas");c.width=c.height=128;const g=c.getContext("2d");g.fillStyle=base;g.fillRect(0,0,128,128);
+ for(let i=0;i<1400;i++){g.fillStyle=dots[i%dots.length];g.fillRect(Math.random()*128,Math.random()*128,2,2)}
+ const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rep,rep);return t}
+const M=(o)=>new T.MeshLambertMaterial(o),col=c=>M({color:c});
+const grass=tex("#6fa552",["#5d9143","#83b865"],.03),asphalt=tex("#4d5257",["#3f4448","#62676c"],.05),earth=tex("#a9a577",["#979363","#bab68a"],.015);
+function mesh(g,m,x,y,z,parent=S){const o=new T.Mesh(g,m);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;parent.add(o);return o}
+const bx=(w,h,d,m,x,y,z,p)=>mesh(new T.BoxGeometry(w,h,d),m,x,y,z,p);
+function flatShape(pts,m,y){const g=new T.ShapeGeometry(new T.Shape(pts.map(([x,z])=>new T.Vector2(x,-z))));g.rotateX(-Math.PI/2);const o=mesh(g,m,0,y,0);o.castShadow=false;return o}
+flatShape(P("-200,200 1300,200 1300,1100 -200,1100"),M({map:earth}),-.5);
+const road=M({map:asphalt});
+["291.3,522.6 426.9,688.4 314.3,770.7 178.7,604.9","324.6,563.2 551.4,576 549.3,618.2 547.9,647.4 1003.4,676.7 398.3,652.9","551.4,576 592.4,577.9 589,648.5 547.9,647.4","590.1,625.7 982.5,641.2 1003.4,676.7 589,649"].forEach((s,i)=>flatShape(P(s),road,.1+i*.05));
+for(let k=.03;k<1;k+=.07){const d=bx(8,.2,1,col(0xffffff),235+135.6*k,.6,564+165.5*k);d.rotation.y=-Math.atan2(165.5,135.6)}
+const picks=[],plotMesh={},homesG=new T.Group,propG=new T.Group;S.add(homesG,propG);
+const night=[],glows=[];
+function label(t,x,y,z,sz=16){const c=document.createElement("canvas");c.width=256;c.height=64;const g=c.getContext("2d");g.font="bold 40px system-ui";g.textAlign="center";g.lineWidth=7;g.strokeStyle="#fff";g.strokeText(t,128,46);g.fillStyle="#10200f";g.fillText(t,128,46);
+ const s=new T.Sprite(new T.SpriteMaterial({map:new T.CanvasTexture(c),depthTest:false}));s.position.set(x,y,z);s.scale.set(sz*4,sz,1);S.add(s)}
+const wall=M({map:tex("#f1e4cc",["#e6d7bb","#f8eedb"],1)}),roof=M({map:tex("#b8553a",["#9e4530","#c96a4c"],3)}),glass=M({color:0x35566e,emissive:0x000000});night.push([glass,0xffc766]);
+// commercial blocks on plots 1 and 2: full plot footprint, shutters on both road ends
+const FRONTS={1:[[[362.4,609.1],[390.3,643.1]],[[547.9,647.4],[549.3,618.2]]],2:[[[335.1,575.9],[362.4,609.1]],[[549.3,618.2],[551.4,576]]]};
+function shops(o,g){
+ const slab=(y,ht,m)=>{const geo=new T.ExtrudeGeometry(new T.Shape(o.p.map(([x,z])=>new T.Vector2(x,-z))),{depth:ht,bevelEnabled:false});geo.rotateX(-Math.PI/2);mesh(geo,m,0,y,0,g)};
+ const body=col(o.n==1?0xf0dfc0:0xdce8ee),band=col(0x3c4650);slab(1,17,body);slab(18,3,band);slab(21,14,body);slab(35,2.5,band);
+ const sc=document.createElement("canvas");sc.width=64;sc.height=64;{const c=sc.getContext("2d");c.fillStyle="#9aa3ab";c.fillRect(0,0,64,64);c.fillStyle="#6d767e";for(let y=0;y<64;y+=6)c.fillRect(0,y,64,2)}
+ const sm=M({map:new T.CanvasTexture(sc)}),cx=o.p.reduce((a,v)=>a+v[0],0)/o.p.length,cz=o.p.reduce((a,v)=>a+v[1],0)/o.p.length;
+ for(const[a,b]of FRONTS[o.n]){const dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),n=Math.max(1,Math.round(L/14));
+  let nx=-dz/L,nz=dx/L;if(nx*((a[0]+b[0])/2-cx)+nz*((a[1]+b[1])/2-cz)<0){nx=-nx;nz=-nz}
+  const f=new T.Group;f.position.set((a[0]+b[0])/2,0,(a[1]+b[1])/2);f.rotation.y=Math.atan2(nx,nz);g.add(f);
+  for(let k=0;k<n;k++){const x=(k+.5)*L/n-L/2,w=L/n-2;bx(w,13,.8,sm,x,7.5,.4,f);bx(w+.6,1.6,1.4,band,x,14.6,.5,f);bx(w*.7,8,.8,glass,x,27,.3,f)}
+  bx(L,1,5,col(o.n==1?0xc0392b:0x1f6f9f),0,16.8,2.5,f)}}
+for(const o of plots){const m=M({map:grass});const f=flatShape(o.p,m,.8);f.userData.n=o.n;plotMesh[o.n]=m;picks.push(f);
+ const q=[...o.p,o.p[0]];S.add(new T.Line(new T.BufferGeometry().setFromPoints(q.map(([x,z])=>V(x,1.2,z))),new T.LineBasicMaterial({color:0xffffff})));
+ const x=o.p.reduce((a,v)=>a+v[0],0)/o.p.length,z=o.p.reduce((a,v)=>a+v[1],0)/o.p.length,big=o.n<3;
+ const g=new T.Group;g.position.set(big?x+15:x,0,z);homesG.add(g);
+ if(big){g.position.set(0,0,0);shops(o,g)}else{
+ const w=big?48:o.n==14?14:20,d=big?18:24,paintC=["#ffffff","#ffe9c9","#e3f0ea","#f6dcd2"][o.n%4];
+ const wm=wall.clone();wm.color.set(paintC);night.push([glass,0xffc766]);
+ const hip=(hw,hd,y,ht)=>{const geo=new T.ConeGeometry(Math.SQRT1_2,1,4);geo.rotateY(Math.PI/4);mesh(geo,roof,0,y+ht/2,0,g).scale.set(hw,ht,hd)};
+ bx(w+2,2,d+2,col(0x8d857a),0,2,0,g);bx(w,22,d,wm,0,14,0,g);bx(w+1.5,1.5,d+1.5,col(0xeeeeee),0,15,0,g);hip(w+5,d+5,25,11);
+ const trim=col(0xf7f7f2);
+ for(const s of[-1,1]){const zf=s*(d/2+.2);for(const[wx,wy]of[[-w*.27,9],[w*.27,9],[-w*.27,20],[w*.27,20]]){bx(w*.28,6.6,.5,trim,wx,wy,zf,g);bx(w*.23,5.4,.9,glass,wx,wy,zf,g);bx(.4,5.4,1.1,trim,wx,wy,zf,g)}}
+ bx(4,9,1,col(0x6b4128),0,7.5,d/2+.4,g);bx(w*.9,1,4,trim,0,15,d/2+2,g);
+ const tank=mesh(new T.CylinderGeometry(2.4,2.4,5,12),col(0x222428),w*.25,32,-d*.18,g);
+ const cw=col(0xd9cdb8),W=w+6,D=d+12;bx(W,4,.8,cw,0,2,-D/2,g);for(const s of[-1,1]){bx(.8,4,D,cw,s*W/2,2,0,g);bx(W/2-4,4,.8,cw,s*(W/4+2),2,D/2,g)}
+ }
+ g.traverse(c=>{c.userData.n=o.n;if(c.isMesh)picks.push(c)});
+ label(big?"Shops "+o.n:o.n,x,48,z,13)}
+// alpha-masked foliage
+const lc=document.createElement("canvas");lc.width=lc.height=128;{const g=lc.getContext("2d");for(let i=0;i<260;i++){const a=Math.random()*7,r=Math.sqrt(Math.random())*56;g.fillStyle=["#2e7d42","#3f9650","#24663a"][i%3];g.beginPath();g.arc(64+Math.cos(a)*r,64+Math.sin(a)*r,7,0,7);g.fill()}}
+const leaf=M({map:new T.CanvasTexture(lc),alphaTest:.5,side:T.DoubleSide}),leafD=new T.MeshDepthMaterial({depthPacking:T.RGBADepthPacking,map:leaf.map,alphaTest:.5});
+function tree(x,z){mesh(new T.CylinderGeometry(.8,1.5,16,7),col(0x6b4a2b),x,8,z,propG);
+ for(const[dx,y,dz,sz]of[[0,24,0,20],[-5,19,2,13],[5,20,-2,14],[1,31,1,13]])for(let i=0;i<3;i++){const l=mesh(new T.PlaneGeometry(sz,sz),leaf,x+dx,y,z+dz,propG);l.rotation.y=i*Math.PI/3+dx;l.customDepthMaterial=leafD}}
+for(let x=610;x<990;x+=54)tree(x,674+(x-600)*.071);
+const gc=document.createElement("canvas");gc.width=gc.height=64;{const g=gc.getContext("2d"),r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,"#fff");r.addColorStop(.25,"rgba(255,210,120,.6)");r.addColorStop(1,"rgba(255,190,90,0)");g.fillStyle=r;g.fillRect(0,0,64,64)}
+const gt=new T.CanvasTexture(gc),glowM=new T.SpriteMaterial({map:gt,blending:T.AdditiveBlending,depthWrite:false}),beam=new T.MeshBasicMaterial({color:0xffd988,transparent:true,opacity:.1,blending:T.AdditiveBlending,depthWrite:false});
+const bulb=col(0xddddcc);night.push([bulb,0xffe0a0]);
+function lamp(x,z){bx(1,28,1,col(0x333a40),x,14,z,propG);bx(3,2,3,bulb,x,29,z,propG);
+ const s=new T.Sprite(glowM);s.position.set(x,29,z);s.scale.set(20,20,1);const c=new T.Mesh(new T.ConeGeometry(16,28,20,1,true),beam);c.position.set(x,14,z);propG.add(s,c);glows.push(s,c)}
+for(let x=600;x<980;x+=75)lamp(x,628+(x-600)*.04);lamp(551,582);lamp(400,660);
+// traffic and people follow paths on the roads
+const movers=[],head=col(0xffffee),tail=col(0x881111);night.push([head,0xfff2b0],[tail,0xff2222]);
+const wheelG=new T.CylinderGeometry(2.1,2.1,1.6,14);wheelG.rotateX(Math.PI/2);
+function prof(pts,depth,m,g){const geo=new T.ExtrudeGeometry(new T.Shape(pts.map(([x,y])=>new T.Vector2(x,y))),{depth,bevelEnabled:true,bevelSize:.6,bevelThickness:.6,bevelSegments:3});return mesh(geo,m,0,0,-depth/2,g)}
+function car(c){const g=new T.Group,body=new T.MeshPhongMaterial({color:c,shininess:90,specular:0x888888});
+ prof([[-10,2.4],[10,2.4],[10.4,4.8],[6,6],[-10,6.4]],8,body,g);prof([[-7,6],[-5,10.4],[2,10.4],[5.6,6]],7,body,g);prof([[-5.8,6.6],[-4.5,9.6],[1.6,9.6],[4.2,6.6]],7.5,glass,g);
+ for(const x of[-6.4,6.4])for(const z of[-4.4,4.4]){mesh(wheelG,col(0x15161a),x,2.2,z,g);bx(1.6,1.6,1.8,col(0xbbbfc4),x,2.2,z,g)}
+ for(const z of[-2.8,2.8]){bx(.8,1.4,2,head,10.7,4.5,z,g);bx(.8,1.4,2,tail,-10.7,5,z,g)}return g}
+function person(c){const g=new T.Group,sk=col(0xb07a55),shirt=col(c);
+ mesh(new T.CylinderGeometry(1.3,1,3.2,10),shirt,0,5.3,0,g);mesh(new T.SphereGeometry(1.05,12,10),sk,0,8,0,g);mesh(new T.SphereGeometry(1.1,12,6,0,7,0,1.4),col(0x17120f),0,8.2,0,g);
+ const limb=(y,z,len,m)=>{const l=new T.Group;l.position.set(0,y,z);mesh(new T.CylinderGeometry(.45,.35,len,7),m,0,-len/2,0,l);g.add(l);return l};
+ const pant=col(0x2b3550);g.userData.legs=[limb(3.8,-.65,3.8,pant),limb(3.8,.65,3.8,pant)];g.userData.arms=[limb(6.6,-1.6,3,shirt),limb(6.6,1.6,3,shirt)];return g}
+function move(obj,path,speed,start,loop){const p=path.map(([x,z])=>V(x,0,z)),L=p.slice(1).map((v,i)=>v.distanceTo(p[i]));S.add(obj);movers.push({obj,p,L,len:L.reduce((a,b)=>a+b),speed,d:start,loop})}
+[0xd33c3c,0x2f6fd0,0xf2f2f2,0xf2a900].forEach((c,i)=>move(car(c),i%2?[[193,576],[329,742]]:[[412,707],[276,541]],30+i*4,i*55,true));
+move(car(0x2e9e7a),[[975,662],[760,651],[585,640],[572,580]],22,0);
+[[0xe85d75,[[600,633],[970,648]]],[0x3366cc,[[960,656],[600,640]]],[0x8a4fbf,[[560,580],[560,643]]],[0xf08a24,[[640,635],[900,646]]],[0x22917a,[[582,645],[582,582]]],[0xffffff,[[410,655],[545,656]]],[0xc0392b,[[700,648],[950,664]]]].forEach(([c,p],i)=>move(person(c),p,7+i%3,i*31));
+// fireflies
+const fp=new Float32Array(450);for(let i=0;i<450;i+=3){fp[i]=380+Math.random()*620;fp[i+1]=4+Math.random()*34;fp[i+2]=560+Math.random()*130}
+const fg=new T.BufferGeometry();fg.setAttribute("position",new T.BufferAttribute(fp,3));
+const flies=new T.Points(fg,new T.PointsMaterial({map:gt,size:5,transparent:true,blending:T.AdditiveBlending,depthWrite:false}));S.add(flies);
+label("Jalna",245,20,600,15);label("Bhokardan",360,20,735,15);label("N",500,6,700,18);label("7.62 m road",780,6,662,9);
+const centre=col(0xf4d35e);for(let x=600;x<970;x+=22){const m=bx(9,.2,.9,centre,x,.6,638+(x-590)*.05);m.rotation.y=-.05}
+let isNight=false,paused=matchMedia("(prefers-reduced-motion:reduce)").matches,yaw=0,pitch=.75,dist=640,tx=600;
+function sky(a,b){const c=document.createElement("canvas");c.width=2;c.height=256;const g=c.getContext("2d"),r=g.createLinearGradient(0,0,0,256);r.addColorStop(0,a);r.addColorStop(.7,b);g.fillStyle=r;g.fillRect(0,0,2,256);return new T.CanvasTexture(c)}
+const daySky=sky("#5d9fe0","#e6f1f7"),nightSky=sky("#050a1c","#27345a");S.fog=new T.Fog(0xe6f1f7,900,2400);
+[["#8a6f4a","#6f5838",-200,330,520,200],["#7f9e4a","#668438",330,330,520,190],["#b59c55","#9a8344",860,330,420,200],["#739a48","#5c8036",420,740,380,230],["#94764c","#7a5f3b",810,740,420,230]].forEach(([a,b,x,z,w,d])=>flatShape([[x,z],[x+w,z],[x+w,z+d],[x,z+d]],M({map:tex(a,[b],.04)}),0));
+for(let i=0;i<16;i++)tree(190+i*62,500-(i%3)*34);
+function mode(){S.background=isNight?nightSky:daySky;S.fog.color.set(isNight?0x27345a:0xe6f1f7);hemi.intensity=isNight?.3:.75;sun.intensity=isNight?.15:.8;
+ for(const[m,c]of night)m.emissive.set(isNight?c:0);for(const g of glows)g.visible=isNight;flies.visible=isNight}
+function paint(){for(const o of plots)plotMesh[o.n].color.set(SOLD.includes(o.n)?"#b9786d":o.n==cur?"#5cb8ff":sel.has(o.n)?"#ffb000":"#ffffff")}
+function cam(){C.position.set(tx+dist*Math.cos(pitch)*Math.sin(yaw),dist*Math.sin(pitch),630+dist*Math.cos(pitch)*Math.cos(yaw));C.lookAt(tx,0,630)}
+let last=0;R.setAnimationLoop(t=>{const dt=paused?0:Math.min((t-last)/1000,.05);last=t;
+ const w=cv.clientWidth,h=cv.clientHeight;if(cv.width!==Math.floor(w*R.getPixelRatio())||cv.height!==Math.floor(h*R.getPixelRatio())){R.setSize(w,h,false);C.aspect=w/h;C.updateProjectionMatrix()}
+ for(const m of movers){m.d+=m.speed*dt;let d=m.d%(m.loop?m.len:2*m.len),back=!m.loop&&d>m.len;if(back)d=2*m.len-d;let i=0;while(i<m.L.length-1&&d>m.L[i])d-=m.L[i++];
+  m.obj.position.lerpVectors(m.p[i],m.p[i+1],d/m.L[i]);const v=m.p[i+1].clone().sub(m.p[i]);m.obj.rotation.y=Math.atan2(-v.z,v.x)+(back?Math.PI:0);
+  if(m.obj.userData.legs)m.obj.userData.legs.forEach((l,k)=>l.rotation.z=Math.sin(m.d*.9+k*Math.PI)*.6);
+  if(m.obj.userData.arms)m.obj.userData.arms.forEach((l,k)=>l.rotation.z=-Math.sin(m.d*.9+k*Math.PI)*.45)}
+ flies.position.y=Math.sin(t/900)*3;cam();R.render(S,C)});
+const pts=new Map;let moved=0,gap=0;
+cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,[e.clientX,e.clientY]);if(pts.size==1)moved=0;gap=0};
+cv.onpointermove=e=>{const o=pts.get(e.pointerId);if(!o)return;const dx=e.clientX-o[0],dy=e.clientY-o[1];pts.set(e.pointerId,[e.clientX,e.clientY]);moved+=Math.abs(dx)+Math.abs(dy);
+ if(pts.size==2){const[a,b]=[...pts.values()],g=Math.hypot(a[0]-b[0],a[1]-b[1]);if(gap)zoom(gap/g);gap=g;moved=99}else{yaw-=dx*.006;pitch=Math.max(.2,Math.min(1.55,pitch+dy*.004))}};
+cv.onpointerup=e=>{pts.delete(e.pointerId);if(moved>8)return;const r=cv.getBoundingClientRect(),ray=new T.Raycaster;
+ ray.setFromCamera(new T.Vector2((e.clientX-r.left)/r.width*2-1,1-(e.clientY-r.top)/r.height*2),C);
+ const hit=ray.intersectObjects(picks.filter(p=>homesG.visible||p.parent===S))[0];if(hit)toggle(hit.object.userData.n)};
+cv.onpointercancel=e=>pts.delete(e.pointerId);
+const zoom=k=>dist=Math.max(150,Math.min(1400,dist*k));
+cv.addEventListener("wheel",e=>{e.preventDefault();zoom(e.deltaY>0?1.1:.9)},{passive:false});
+const press=(id,v)=>$(id).setAttribute("aria-pressed",v);
+function view(flat){yaw=0;pitch=flat?1.55:.75;dist=flat?760:640;tx=600;homesG.visible=!flat;propG.visible=!flat;press("v2",flat);press("v3",!flat);press("hs",!flat)}
+$("v3").onclick=()=>view(false);$("v2").onclick=()=>view(true);$("rs").onclick=()=>view(false);
+$("hs").onclick=()=>{homesG.visible=!homesG.visible;press("hs",homesG.visible)};
+$("l").onclick=()=>tx-=90;$("r").onclick=()=>tx+=90;$("zi").onclick=()=>zoom(.8);$("zo").onclick=()=>zoom(1.25);
+$("nt").onclick=()=>{isNight=!isNight;press("nt",isNight);mode()};
+$("pz").onclick=()=>{paused=!paused;press("pz",paused)};press("pz",paused);
+if(innerWidth<600){dist=1000;tx=680}
+mode();
+for(const[name,num]of CONTACTS){const d=document.createElement("div");d.className="bar";d.style.alignItems="center";
+ const n=document.createElement("span");n.textContent=name+", "+num;n.style.flex="1 1 200px";d.append(n);
+ for(const[t,u]of[["Call","tel:+91"+num],["WhatsApp","https://wa.me/91"+num]]){const a=document.createElement("a");a.textContent=t;a.href=u;a.target=t=="Call"?"_self":"_blank";a.rel="noopener";a.className="act";d.append(a)}
+ $("people").append(d)}
+update();
+</script></body></html>
+ 
